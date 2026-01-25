@@ -50,7 +50,7 @@ interface Channel {
     onLoadRss: (rss: Rss) => void
     onLoadEmbed: (url: string) => void,
     onEmpty: () => void,
-    onDelete: (json: string) => void
+    onDelete: () => void
 
     onRegister: () => void
 

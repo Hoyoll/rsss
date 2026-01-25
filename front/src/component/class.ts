@@ -121,9 +121,8 @@ function category() {
 function channel() {
     return html`
     <button class="menu-button" @click=${() => {
-            // window.NtCategory.spread()
-            // window.Scene.switch("Category")
-            // window.Menu.close()
+            window.NtCategory.spread()
+            window.Scene.switch("Category")
         }}>
       <b>Ca</b>
     </button>
@@ -169,9 +168,8 @@ function register_channel() {
 function article() {
     return html`
     <button class="menu-button" @click=${() => {
-            // window.NtCategory.spread()
+            window.NtCategory.spread()
             window.Scene.switch("Category")
-            // window.Menu.close()
         }}>
       <b>Ca</b>
     </button>
@@ -259,19 +257,19 @@ export class Category {
         }
 
         this.onLoad = (payload: PayloadChannel[]) => {
-            console.log("channel loaded!");
-            // window.Menu.close()
             window.Scene.switch("Channel")
             let content = html`
         <div class="app">
             ${payload.map(item => html`
-                <div class="card" @click = ${() =>
-                // window.NtChannel.load(item.id)
-                { console.log("TO-DO!") }
+                <div class="card" @click = ${() => {
+                    console.log("TO-DO!")
+                }
                 }>
                     <div class="container">
                         <h4><b>${item.name}</b></h4>
-                        <button @click=${window.NtChannel.delete(item.id)
+                        <button @click=${() => {
+                    window.NtChannel.delete(item.id)
+                }
 
                 } >🗑️</button>
                     </div>
@@ -296,7 +294,6 @@ export class Category {
                         <h4><b>${item.name}</b></h4>
                         <button @click=${() => {
                     window.NtCategory.delete(item.id)
-                    window.Menu.close()
                     window.Scene.switch("Channel")
                 }
 
@@ -363,7 +360,7 @@ export class Channel {
     // onLoad: (payload: ChannelLoad[], source: Source) => void
 
     //@js-interface
-    onDelete: (json: string) => void
+    onDelete: () => void
     onLoadRss: (rss: Rss) => void
     onLoadEmbed: (url: string) => void
     onEmpty: () => void
@@ -371,7 +368,9 @@ export class Channel {
     onRegister: () => void
 
     constructor() {
-        this.onDelete = (_json) => { }
+        this.onDelete = () => {
+            window.NtCategory.load(window.Category.getId())
+        }
         this.onLoadEmbed = (url) => {
             render(iframe(url), body())
         }

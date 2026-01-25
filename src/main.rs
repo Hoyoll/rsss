@@ -332,7 +332,20 @@ impl<T: Protocol + Default + 'static> Application<T> {
                     }
 
                     channel::DELETE => {
-                        "DELETE FROM saved_article WHERE id = ?1";
+                        let id: Id = from_str(&message.body).unwrap();
+                        let _ = self
+                            .conn
+                            .execute(
+                                "DELETE FROM channel WHERE id = :id",
+                                named_params! {
+                                    ":id": id.id
+                                },
+                            )
+                            .map(|_| {
+                                self.windows.get_mut(&event.0).map(|c| {
+                                    c.webview.evaluate_script("window.Channel.onDelete();")
+                                })
+                            });
                     }
                     channel::LOAD => {}
                     channel::REGISTER => {
