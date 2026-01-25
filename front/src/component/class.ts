@@ -23,6 +23,7 @@ export class Scene {
     onSetup(supported: Source[]) {
         console.log("Setup!")
         this.supported_type = supported
+        console.log(supported)
         window.NtCategory.spread()
     }
 
@@ -37,17 +38,6 @@ export class Scene {
     switch(room: Room) {
         this.current_room = room
         window.Menu.close()
-        // switch (room) {
-        //     case "Category":
-        //         window.NtCategory.spread()
-        //         break;
-        //     case "Article":
-        //         window.NtArticle.spread()
-        //         break;
-        //     case "Channel":
-        //         window.NtChannel.spread()
-        //         break;
-        // }
     }
 }
 
@@ -132,7 +122,7 @@ function channel() {
     return html`
     <button class="menu-button" @click=${() => {
             // window.NtCategory.spread()
-            window.Scene.switch("Category")
+            // window.Scene.switch("Category")
             // window.Menu.close()
         }}>
       <b>Ca</b>
@@ -156,13 +146,19 @@ function register_channel() {
                     <input type="text" placeholder="Url Source" id = "url">
                     <label for="source">Choose Source Type:</label>
                     <select name="source" id="source">
-                        ${window.Scene.getSupport().map(source => {
-        html`<option value = "${source.id}">
-                                            ${source.type}
+                        ${window.Scene.getSupport().map(source =>
+        html`<option value = ${source.id}>
+                                            ${source.name}
                                         </option>`
-    })}
+    )}
                     </select> 
                     <button @click=${() => {
+            let channel = document.querySelector<HTMLInputElement>("#channel")!.value;
+            let url = document.querySelector<HTMLInputElement>("#url")!.value;
+            let id = document.querySelector<HTMLInputElement>("#source")!.value;
+            let cat = window.Category.getId()
+            window.NtChannel.register(channel, url, cat, id)
+
         }} >Register</button>
                     ${menu_close()}                
                 `, floating_container())
@@ -213,7 +209,7 @@ export type PayloadCategory = {
 
 export type Source = {
     id: number,
-    type: SOURCE_TYPE
+    name: SOURCE_TYPE
 }
 
 export type SOURCE_TYPE = "RSS" | "JSON" | "EMBED"
@@ -255,7 +251,7 @@ export class Category {
         }
         this.onEmpty = () => {
             // console.log("empty!")
-
+            window.Scene.switch("Channel")
             let content = html`
                 <div class = "app"></div>
             `
@@ -263,6 +259,9 @@ export class Category {
         }
 
         this.onLoad = (payload: PayloadChannel[]) => {
+            // console.log("channel loaded!");
+            // window.Menu.close()
+            window.Scene.switch("Channel")
             let content = html`
         <div class="app">
             ${payload.map(item => html`
@@ -280,15 +279,19 @@ export class Category {
             `)}
         </div>
     `
+            render(content, body());
         }
         this.onSpread = (payload: PayloadCategory[]) => {
-            console.log(payload)
+            // console.log(payload)
             // let content = 
             render(html`
         <div class="app">
             ${payload.map(item => html`
-                <div class="card" @click = ${() =>
-                    window.NtCategory.load(item.id)}>
+                <div class="card" @click = ${() => {
+                    window.NtCategory.load(item.id)
+                    window.Category.changeId(item.id)
+                }
+                }>
                     <div class="container">
                         <h4><b>${item.name}</b></h4>
                         <button @click=${() => {
@@ -414,7 +417,8 @@ export class NtChannel {
 
     //@js-interface
     // Code: 33
-    register(name: string, url: string, category: number, source: number): void {
+    register(name: string, url: string, category: number, source: string): void {
+        console.log("REGISTER!")
         window.ipc.postMessage(JSON.stringify({
             header: 33, body: JSON.stringify({
                 name: name,

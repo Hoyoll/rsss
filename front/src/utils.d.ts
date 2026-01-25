@@ -105,7 +105,7 @@ interface NtChannel {
 
     //@js-interface
     // Code: 23
-    register(name: string, url: string, category: number, source: number): void
+    register(name: string, url: string, category: number, source: string): void
 
 }
 

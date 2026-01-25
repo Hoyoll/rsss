@@ -196,10 +196,15 @@ impl<T: Protocol + Default + 'static> Application<T> {
                             .as_mut()
                             .map(|stmt| {
                                 stmt.query_map([], |r| {
-                                    Ok(self.bucket.push(Data::Source(Source {
+                                    Ok(Data::Source(Source {
                                         id: r.get(0).unwrap(),
                                         name: r.get(1).unwrap(),
-                                    })))
+                                    }))
+                                })
+                                .map(|rows| {
+                                    for row in rows {
+                                        self.bucket.push(row.unwrap());
+                                    }
                                 })
                             });
                         let _ = to_string(&self.bucket).map(|json| {
@@ -306,7 +311,7 @@ impl<T: Protocol + Default + 'static> Application<T> {
                                                     "window.Category.onSpread({});",
                                                     json
                                                 ));
-                                                println!("Sent to JS!")
+                                                // println!("Sent to JS!")
                                             });
                                         });
                                     });
@@ -318,17 +323,15 @@ impl<T: Protocol + Default + 'static> Application<T> {
                         "DELETE FROM saved_article WHERE id = ?1";
                     }
                     channel::LOAD => {}
-                    channel::REGISTER => {}
+                    channel::REGISTER => {
+                        println!("{:?}", message.body);
+                        "INSERT INTO channel (name, category, url_feed, source_type) VALUES (?1, ?2, ?3, ?4)";
+                    }
                     channel::SPREAD => {
                         let sql = "SELECT name, url_feed, source_type FROM channel";
                     }
                     _ => (),
                 }
-                // match &mut self.conn {
-                //     Some(conn) => ,
-                //     None => todo!(),
-                // }
-                // println!("header: {:?}\n message: {:?}", message.header, message.body);
             }
             UEvent::Rust => todo!(),
         }
