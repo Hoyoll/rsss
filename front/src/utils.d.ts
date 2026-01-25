@@ -52,7 +52,7 @@ interface Channel {
     onEmpty: () => void,
     onDelete: (json: string) => void
 
-    onRegister: (json: string) => void
+    onRegister: () => void
 
 }
 
@@ -105,7 +105,7 @@ interface NtChannel {
 
     //@js-interface
     // Code: 23
-    register(name: string, url: string, category: number, source: string): void
+    register(name: string, url: string, category: number, source: number): void
 
 }
 

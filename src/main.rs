@@ -33,8 +33,16 @@ pub struct Category {
 pub struct Channel {
     pub id: i32,
     pub name: String,
-    pub source_type: String,
+    pub source_type: i32,
     pub url: String,
+}
+
+#[derive(Deserialize, Serialize, Debug)]
+pub struct RegChannel {
+    pub name: String,
+    pub url: String,
+    pub category: i32,
+    pub source: i32,
 }
 
 #[derive(Deserialize, Serialize, Debug)]
@@ -247,14 +255,18 @@ impl<T: Protocol + Default + 'static> Application<T> {
                             .prepare("SELECT id, name, url_feed, source_type FROM channel WHERE category = ?1")
                             .as_mut()
                             .map(|s| {
-                                let _ = s.query_map([id.id], |r| {
-                                    Ok(self.bucket.push(Data::Channel(Channel {
+                                s.query_map([id.id], |r| {
+                                    Ok(Data::Channel(Channel {
                                         id: r.get(0).unwrap(),
                                         name: r.get(1).unwrap(),
                                         url: r.get(2).unwrap(),
                                         source_type: r.get(3).unwrap()
-                                    })))
-                                });
+                                    }))
+                                }).map(|rows| {
+                                    for row in rows {
+                                        self.bucket.push(row.unwrap());
+                                    }
+                                })
                             });
                         self.windows.get_mut(&event.0).map(|c| {
                             if self.bucket.is_empty() {
@@ -324,8 +336,13 @@ impl<T: Protocol + Default + 'static> Application<T> {
                     }
                     channel::LOAD => {}
                     channel::REGISTER => {
-                        println!("{:?}", message.body);
-                        "INSERT INTO channel (name, category, url_feed, source_type) VALUES (?1, ?2, ?3, ?4)";
+                        let reg: RegChannel = from_str(&message.body).unwrap();
+                        let _ = self.conn.execute("INSERT INTO channel (name, category, url_feed, source_type) VALUES (?1, ?2, ?3, ?4)", 
+                        params![&reg.name, &reg.category, &reg.url, &reg.source]).map(|_|{
+                            self.windows.get_mut(&event.0).map(|c| {
+                                c.webview.evaluate_script("window.Channel.onRegister();")
+                            })
+                        });
                     }
                     channel::SPREAD => {
                         let sql = "SELECT name, url_feed, source_type FROM channel";

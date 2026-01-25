@@ -157,7 +157,7 @@ function register_channel() {
             let url = document.querySelector<HTMLInputElement>("#url")!.value;
             let id = document.querySelector<HTMLInputElement>("#source")!.value;
             let cat = window.Category.getId()
-            window.NtChannel.register(channel, url, cat, id)
+            window.NtChannel.register(channel, url, cat, parseInt(id))
 
         }} >Register</button>
                     ${menu_close()}                
@@ -250,7 +250,7 @@ export class Category {
             window.NtCategory.spread()
         }
         this.onEmpty = () => {
-            // console.log("empty!")
+            console.log("empty!")
             window.Scene.switch("Channel")
             let content = html`
                 <div class = "app"></div>
@@ -259,7 +259,7 @@ export class Category {
         }
 
         this.onLoad = (payload: PayloadChannel[]) => {
-            // console.log("channel loaded!");
+            console.log("channel loaded!");
             // window.Menu.close()
             window.Scene.switch("Channel")
             let content = html`
@@ -368,7 +368,7 @@ export class Channel {
     onLoadEmbed: (url: string) => void
     onEmpty: () => void
     //@js-interface
-    onRegister: (json: string) => void
+    onRegister: () => void
 
     constructor() {
         this.onDelete = (_json) => { }
@@ -379,7 +379,9 @@ export class Channel {
             console.log("TO-DO!")
         }
         this.onEmpty = () => { }
-        this.onRegister = (_json) => { }
+        this.onRegister = () => {
+            window.NtCategory.load(window.Category.getId())
+        }
         this.onSpread = (_json) => { }
     }
 }
@@ -417,7 +419,7 @@ export class NtChannel {
 
     //@js-interface
     // Code: 33
-    register(name: string, url: string, category: number, source: string): void {
+    register(name: string, url: string, category: number, source: number): void {
         console.log("REGISTER!")
         window.ipc.postMessage(JSON.stringify({
             header: 33, body: JSON.stringify({
