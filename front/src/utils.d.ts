@@ -97,7 +97,7 @@ interface NtChannel {
     spread(): void
     //@js-interface
     // Code: 21
-    load(id: number): void
+    load(url: string): void
 
     //@js-interface
     // Code: 22

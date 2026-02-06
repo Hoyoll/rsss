@@ -1,4 +1,5 @@
 import { html, render } from "lit";
+import { unsafeHTML } from "lit/directives/unsafe-html.js";
 import { body, floating_container } from "./islands";
 
 export type Room = "Category" | "Article" | "Channel"
@@ -262,16 +263,21 @@ export class Category {
         <div class="app">
             ${payload.map(item => html`
                 <div class="card" @click = ${() => {
-                    console.log("TO-DO!")
+                    window.NtChannel.load(item.url)
+                    let content = html`
+                <div class = "app">
+                    Wait for a bit alright!
+                </div>
+            `
+                    render(content, body())
                 }
                 }>
                     <div class="container">
                         <h4><b>${item.name}</b></h4>
-                        <button @click=${() => {
+                        <button @click=${(e: Event) => {
+                    e.stopPropagation()
                     window.NtChannel.delete(item.id)
-                }
-
-                } >🗑️</button>
+                }} >🗑️</button>
                     </div>
                 </div>
             `)}
@@ -292,9 +298,9 @@ export class Category {
                 }>
                     <div class="container">
                         <h4><b>${item.name}</b></h4>
-                        <button @click=${() => {
+                        <button @click=${(e: Event) => {
+                    e.stopPropagation()
                     window.NtCategory.delete(item.id)
-                    window.Scene.switch("Channel")
                 }
 
                 } >🗑️</button>
@@ -372,7 +378,9 @@ export class Channel {
             window.NtCategory.load(window.Category.getId())
         }
         this.onLoadEmbed = (url) => {
-            render(iframe(url), body())
+            console.log("EMBED!");
+            // body().innerHTML = url;
+            render(html`${unsafeHTML(url)}`, body())
         }
         this.onLoadRss = (_rss) => {
             console.log("TO-DO!")
@@ -386,7 +394,7 @@ export class Channel {
 }
 
 function iframe(url: string) {
-    return html`<iframe src=${url} class=""></iframe>`
+    return html`<iframe src=${url} class="iframe"></iframe>`
 }
 
 
@@ -398,10 +406,10 @@ export class NtChannel {
     }
     //@js-interface
     // Code: 31
-    load(id: number): void {
+    load(url: string): void {
         window.ipc.postMessage(JSON.stringify({
             header: 31, body: JSON.stringify({
-                id: id,
+                url: url,
             })
         }))
     }

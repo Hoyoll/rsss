@@ -1,24 +1,32 @@
 use std::{
-    borrow::Cow, collections::HashMap, env::current_exe, fs, marker::PhantomData, mem::take,
-    path::PathBuf, ptr::read,
+    borrow::Cow,
+    collections::HashMap,
+    env::current_exe,
+    marker::PhantomData,
+    path::{Path, PathBuf},
+    thread,
 };
 
-use rusqlite::{Connection, named_params, params, types::FromSql};
+use readability_js::Readability;
+use reqwest::blocking;
+use rusqlite::{Connection, named_params, params};
 use serde_json::{from_str, to_string};
 use winit::{
     application::ApplicationHandler,
     event::WindowEvent,
     event_loop::{ActiveEventLoop, EventLoop, EventLoopProxy},
-    window::{Window, WindowId},
+    platform::windows::IconExtWindows,
+    window::{Icon, Window, WindowId},
 };
 use wry::{
     WebView, WebViewBuilder,
+    dpi::{LogicalSize, PhysicalPosition, Size},
     http::{Request, Response},
 };
 
 pub enum UEvent {
     Js(Request<String>),
-    Rust,
+    Article(String),
 }
 
 use serde::{Deserialize, Serialize};
@@ -33,8 +41,8 @@ pub struct Category {
 pub struct Channel {
     pub id: i32,
     pub name: String,
-    pub source_type: i32,
     pub url: String,
+    pub source_type: String,
 }
 
 #[derive(Deserialize, Serialize, Debug)]
@@ -168,6 +176,8 @@ pub struct Application<T: Protocol + Default + 'static> {
     pub urls: HashMap<Url, String>,
     pub conn: Connection,
     pub bucket: Vec<Data>,
+    pub reader: Readability,
+    pub client: blocking::Client,
     windows: HashMap<WindowId, Context>,
     proxy: EventLoopProxy<(WindowId, UEvent)>,
     _phantom: PhantomData<T>,
@@ -186,6 +196,8 @@ impl<T: Protocol + Default + 'static> Application<T> {
             urls,
             bucket: vec![],
             conn,
+            reader: Readability::new().unwrap(),
+            client: blocking::Client::new(),
             windows: HashMap::new(),
             proxy,
             _phantom: PhantomData,
@@ -249,10 +261,11 @@ impl<T: Protocol + Default + 'static> Application<T> {
                             });
                     }
                     category::LOAD => {
+                        // "SELECT ch.id, ch.name, ch.url_feed, st.source_type FROM channel AS ch JOIN source_type AS st ON ch.source_type = st.id WHERE ch.category = ?1";
                         let id: Id = from_str(&message.body).unwrap();
                         let _ = self
                             .conn
-                            .prepare("SELECT id, name, url_feed, source_type FROM channel WHERE category = ?1")
+                            .prepare("SELECT ch.id, ch.name, ch.url_feed, st.name FROM channel AS ch JOIN source_type AS st ON ch.source_type = st.id WHERE ch.category = ?1")
                             .as_mut()
                             .map(|s| {
                                 s.query_map([id.id], |r| {
@@ -263,6 +276,7 @@ impl<T: Protocol + Default + 'static> Application<T> {
                                         source_type: r.get(3).unwrap()
                                     }))
                                 }).map(|rows| {
+                                    println!("ok!");
                                     for row in rows {
                                         self.bucket.push(row.unwrap());
                                     }
@@ -347,7 +361,16 @@ impl<T: Protocol + Default + 'static> Application<T> {
                                 })
                             });
                     }
-                    channel::LOAD => {}
+                    channel::LOAD => {
+                        let url: UrlStr = from_str(&message.body).unwrap();
+                        let proxy = self.proxy.clone();
+                        thread::spawn(move || {
+                            blocking::get(url.url).map(|r| {
+                                r.text()
+                                    .map(|s| proxy.send_event((event.0, UEvent::Article(s))))
+                            })
+                        });
+                    }
                     channel::REGISTER => {
                         let reg: RegChannel = from_str(&message.body).unwrap();
                         let _ = self.conn.execute("INSERT INTO channel (name, category, url_feed, source_type) VALUES (?1, ?2, ?3, ?4)", 
@@ -363,21 +386,49 @@ impl<T: Protocol + Default + 'static> Application<T> {
                     _ => (),
                 }
             }
-            UEvent::Rust => todo!(),
+            UEvent::Article(article) => {
+                let _ = self.reader.parse(&article).map(|ar| {
+                    // dbg!(&ar);
+                    self.windows.get_mut(&event.0).map(|c| {
+                        // println!("sent!");
+                        c.webview.evaluate_script(&format!(
+                            "window.Channel.onLoadEmbed(`{}`);",
+                            ar.content
+                        ))
+                    })
+                });
+
+                // self.windows.get_mut(&event.0).map(|c| {
+                //     // println!("sent!");
+                //     c.webview
+                //         .evaluate_script(&format!("window.Channel.onLoadEmbed(`{}`);", article));
+                // });
+            }
         }
     }
 
     fn create_context(&mut self, event_loop: &ActiveEventLoop, url: Url) {
-        let window = event_loop
-            .create_window(Window::default_attributes())
-            .unwrap();
+        let mut attr = Window::default_attributes();
+        attr = attr.with_decorations(false);
+        attr = attr.with_inner_size(Size::Logical(LogicalSize::new(360.0, 600.0)));
+        attr.resizable = true;
+        attr.window_icon = Some(
+            Icon::from_path(Path::new("D:\\project\\rust\\webview\\android.ico"), None).unwrap(),
+        );
+        let window = event_loop.create_window(attr).unwrap();
+        window.set_outer_position(PhysicalPosition::new(100, 100));
         let id = window.id();
         let proxy = self.proxy.clone();
         let protocol = T::default();
+
         let webview = WebViewBuilder::new()
             .with_url(self.urls.get(&url).unwrap())
             .with_ipc_handler(move |m: wry::http::Request<String>| {
                 let _ = proxy.send_event((id, UEvent::Js(m)));
+            })
+            .with_navigation_handler(|s| match s.as_str() {
+                "http://localhost:5173/" => true,
+                _ => false,
             })
             .with_custom_protocol(protocol.head(), move |url, req| protocol.response(url, req))
             .build(&window)
@@ -412,6 +463,7 @@ impl<T: Protocol + Default> ApplicationHandler<(WindowId, UEvent)> for Applicati
 
 fn main() {
     let event_loop = EventLoop::with_user_event().build().unwrap();
+
     let proxy = event_loop.create_proxy();
 
     let mut app: Application<Proto> = Application::new(
